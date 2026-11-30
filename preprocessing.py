@@ -8,22 +8,26 @@ train_dir = Path("train")
 # One dict per location, holding every file for it, so they all stay together when split.
 # Every file for a location starts with the same stem (ex: "guatemala-volcano_00000001"),
 # so each path is built from that stem and can never be matched to the wrong location.
-pairs = []
-for before_image in sorted((train_dir / "images").glob("*_pre_disaster.png")):
-    stem = before_image.name.replace("_pre_disaster.png", "")
-    pairs.append({
-        "disaster":     stem.split("_")[0],
-        "before_image": before_image,
-        "after_image":  train_dir / "images"  / f"{stem}_post_disaster.png",
-        "before_mask":  train_dir / "targets" / f"{stem}_pre_disaster_target.png",
-        "after_mask":   train_dir / "targets" / f"{stem}_post_disaster_target.png",
-        "before_label": train_dir / "labels"  / f"{stem}_pre_disaster.json",
-        "after_label":  train_dir / "labels"  / f"{stem}_post_disaster.json",
-        # Uncompressed copies of the two images, made once by convert_to_npy.py.
-        # BuildingCropDataset memory maps these to read only the rows a crop needs.
-        "before_npy":   train_dir / "npy"     / f"{stem}_pre_disaster.npy",
-        "after_npy":    train_dir / "npy"     / f"{stem}_post_disaster.npy",
-    })
+def build_pairs(dir):
+    pairs = []
+    for before_image in sorted((dir / "images").glob("*_pre_disaster.png")):
+        stem = before_image.name.replace("_pre_disaster.png", "")
+        pairs.append({
+            "disaster":     stem.split("_")[0],
+            "before_image": before_image,
+            "after_image":  dir / "images"  / f"{stem}_post_disaster.png",
+            "before_mask":  dir / "targets" / f"{stem}_pre_disaster_target.png",
+            "after_mask":   dir / "targets" / f"{stem}_post_disaster_target.png",
+            "before_label": dir / "labels"  / f"{stem}_pre_disaster.json",
+            "after_label":  dir / "labels"  / f"{stem}_post_disaster.json",
+            # Uncompressed copies of the two images, made once by convert_to_npy.py.
+            # BuildingCropDataset memory maps these to read only the rows a crop needs.
+            "before_npy":   dir / "npy"     / f"{stem}_pre_disaster.npy",
+            "after_npy":    dir / "npy"     / f"{stem}_post_disaster.npy",
+        })
+    return pairs
+
+pairs = build_pairs(train_dir)
 
 # Make sure every location actually has all of its files.
 # The .npy files are skipped here, they don't exist until convert_to_npy.py runs,
