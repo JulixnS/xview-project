@@ -19,7 +19,7 @@ import shutil
 from pathlib import Path
 import numpy as np
 from preprocessing import build_pairs
-from data import load_image
+from dataset_classes import load_image
 
 BYTES_PER_IMAGE = 1024 * 1024 * 3 + 128   # raw uint8 pixels plus the .npy header
 
