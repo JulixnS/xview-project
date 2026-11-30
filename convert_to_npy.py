@@ -6,8 +6,9 @@ A .npy file is the raw pixel array, so BuildingCropDataset can memory map it and
 only the rows a building crop needs (about 150x faster per building).
 
 Run once from the project root before training the Part 2 models:
-    python convert_to_npy.py             # convert everything (about 18 GB, a few minutes)
-    python convert_to_npy.py --limit 5   # only the first 5 locations, for testing
+    python convert_to_npy.py                      # all of train/ (about 18 GB, a few minutes)
+    python convert_to_npy.py --split test         # all of test/ (about 6 GB)
+    python convert_to_npy.py --limit 5            # only the first 5 locations, for testing
 
 Safe to rerun. Files that already exist and have the right shape are skipped,
 so a run that gets cut off just picks up where it stopped.
@@ -15,8 +16,9 @@ so a run that gets cut off just picks up where it stopped.
 import argparse
 import os
 import shutil
+from pathlib import Path
 import numpy as np
-from preprocessing import pairs
+from preprocessing import build_pairs
 from data import load_image
 
 BYTES_PER_IMAGE = 1024 * 1024 * 3 + 128   # raw uint8 pixels plus the .npy header
@@ -50,9 +52,12 @@ def convert(png_path, npy_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Convert before/after PNG images to .npy")
+    parser.add_argument("--split", default="train", choices=["train", "test"],
+                        help="which folder's images to convert (default: train)")
     parser.add_argument("--limit", type=int, default=None, help="only convert the first N locations")
     args = parser.parse_args()
 
+    pairs = build_pairs(Path(args.split))
     selected = pairs[:args.limit] if args.limit else pairs
     jobs = [(pair[png_key], pair[npy_key])
             for pair in selected
