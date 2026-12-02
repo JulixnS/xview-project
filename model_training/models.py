@@ -1,0 +1,122 @@
+# Model definitions only. Training scripts import from here, for example:
+#     from model_training.models import UNet
+# Run anything in this folder from the project root as a module:
+#     python -m model_training.models
+import torch
+import torch.nn as nn
+import segmentation_models_pytorch as smp
+from torchvision.models.detection import maskrcnn_resnet50_fpn, MaskRCNN_ResNet50_FPN_Weights
+from torchvision.models.detection.anchor_utils import AnchorGenerator
+from torchvision.models.detection.rpn import RPNHead
+from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
+from torchvision.models.detection.mask_rcnn import MaskRCNNPredictor
+
+class UNet(nn.Module):
+    def __init__(self, encoder_name="resnet34", pretrained=True):
+        super().__init__()
+        self.net = smp.Unet(
+            encoder_name= encoder_name,
+            encoder_weights= "imagenet" if pretrained else None,
+            in_channels= 3,
+            classes= 1
+        )
+
+    def forward(self, x):
+        return self.net(x)
+
+
+    #Functions to temporarily stop the weights from being updated.
+    def freeze_encoder(self):
+        for p in self.net.encoder.parameters():
+            p.requires_grad = False
+
+    def unfreeze_encoder(self):
+        for p in self.net.encoder.parameters():
+            p.requires_grad = True
+
+class MaskRCNN(nn.Module):
+    def __init__(
+        self,
+        pretrained=True,
+        anchor_sizes=(8, 16, 32, 64, 128),
+        aspect_ratios=(0.5, 1.0, 2.0),
+        detections_per_img=1000,
+        score_thresh=0.05,
+        image_size=1024,
+        rpn_post_nms_top_n_train=4000,
+        rpn_post_nms_top_n_test=2000,
+        trainable_backbone_layers=3,
+    ):
+        super().__init__()
+        self.net = maskrcnn_resnet50_fpn(
+            weights=MaskRCNN_ResNet50_FPN_Weights.DEFAULT if pretrained else None,
+            weights_backbone=None,
+            trainable_backbone_layers=trainable_backbone_layers if pretrained else 5,
+            min_size=image_size,
+            max_size=image_size,
+            box_detections_per_img=detections_per_img,
+            box_score_thresh=score_thresh,
+            rpn_pre_nms_top_n_train=rpn_post_nms_top_n_train,
+            rpn_post_nms_top_n_train=rpn_post_nms_top_n_train,
+            rpn_pre_nms_top_n_test=rpn_post_nms_top_n_test,
+            rpn_post_nms_top_n_test=rpn_post_nms_top_n_test,
+        )
+
+
+        #The default classifier outputs 91 classes, change it to 2 (building/non-building) for our case.
+        num_classes = 2
+        box_in = self.net.roi_heads.box_predictor.cls_score.in_features
+        self.net.roi_heads.box_predictor = FastRCNNPredictor(box_in, num_classes)
+        mask_in = self.net.roi_heads.mask_predictor.conv5_mask.in_channels
+        self.net.roi_heads.mask_predictor = MaskRCNNPredictor(mask_in, 256, num_classes)
+    
+    def forward(self, images, targets=None):
+        return self.net(images, targets)
+
+
+class OurCNN(nn.Module):
+
+    def __init__(self):
+        super().__init__(self)
+
+        self.net = nn.Sequential(
+            ...
+        )
+
+
+
+
+
+
+if __name__ == "__main__":
+    # Data imports live here, not at the top, so importing a model doesn't load the dataset
+    from torch.utils.data import DataLoader
+    from sklearn.model_selection import train_test_split
+    from preprocessing import pairs
+    from dataset_classes import SegmentationDataset
+
+    model = smp.Unet(
+        encoder_name = "resnet34",
+        encoder_weights = "imagenet",
+        in_channels = 3,
+        classes = 1
+    )
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = model.to(device)
+  
+    disaster_names = [p["disaster"] for p in pairs]
+    train_pairs, val_pairs = train_test_split(
+        pairs, 
+        test_size=0.15,
+        random_state=42,
+        stratify=disaster_names
+    )
+    print(train_pairs)
+
+    train_dataset = SegmentationDataset(train_pairs)
+    val_dataset = SegmentationDataset(val_pairs)
+
+    train_dataloader = DataLoader(train_dataset, batch_size = 8, shuffle = True)
+    val_dataloader = DataLoader(val_dataset, batch_size = 8, shuffle = False)
+
