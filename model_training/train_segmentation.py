@@ -12,9 +12,15 @@ from dataset_classes import SegmentationDataset
 from torch.utils.data import DataLoader
 from preprocessing import pairs
 from sklearn.model_selection import train_test_split
+import albumentations as A
+from albumentations.pytorch import ToTensorV2
 
 MODELS = {"unet": UNet, "ourcnn": OurCNN}
 SCHEDULERS = ["none", "step", "cosine", "plateau", "onecycle"]
+AUGMENTATIONS = {
+    "none": [],
+    "fliprot": [A.HorizontalFlip(p=0.5), A.RandomRotate90(p=1.0)],
+}
 
 if __name__ == "__main__":
 
@@ -27,6 +33,7 @@ if __name__ == "__main__":
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--lr", type=float, default=1e-3, help="starting learning rate (the peak for onecycle)")
     parser.add_argument("--scheduler", default="none", choices=SCHEDULERS, help="how the learning rate changes during training")
+    parser.add_argument("--augment", default="none", choices=list(AUGMENTATIONS), help="training set augmentation (val is never augmented)")
     parser.add_argument("--limit", type=int, default=None, help="only use this many training pairs (for smoke tests)")
     args = parser.parse_args()
     if args.run_name is None:
@@ -53,7 +60,8 @@ if __name__ == "__main__":
         train_pairs = train_pairs[:args.limit]
         val_pairs = val_pairs[:max(2, args.limit // 4)]
 
-    train_dataset = SegmentationDataset(train_pairs)
+    train_transform = A.Compose(AUGMENTATIONS[args.augment] + [A.Normalize(), ToTensorV2()])
+    train_dataset = SegmentationDataset(train_pairs, train_transform)
     val_dataset = SegmentationDataset(val_pairs)
 
     train_loader = DataLoader(train_dataset,
@@ -98,7 +106,8 @@ if __name__ == "__main__":
         scheduler = None
 
     print(f"Training {args.model} on {device} | {len(train_dataset)} train, {len(val_dataset)} val images | "
-          f"{num_epochs} epochs | lr {learning_rate:g}, scheduler {args.scheduler} | saving to {checkpoint_dir}", flush=True)
+          f"{num_epochs} epochs | lr {learning_rate:g}, scheduler {args.scheduler}, augment {args.augment} | "
+          f"saving to {checkpoint_dir}", flush=True)
 
     # === Training Loop ===
 
