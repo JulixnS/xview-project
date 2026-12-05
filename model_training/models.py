@@ -75,60 +75,13 @@ class MaskRCNN(nn.Module):
 
 
 class OurCNN(nn.Module):
-    
+
     def __init__(self):
-        super().__init__()
+        super().__init__(self)
 
         self.net = nn.Sequential(
-            # === Encoder ===
-            nn.Conv2d(3, 32, 3, padding=1, bias=False),
-            nn.BatchNorm2d(32),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.Conv2d(32, 64, 3, padding=1, bias=False),
-            nn.BatchNorm2d(64),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.Conv2d(64, 128, 3, padding=1, bias=False),
-            nn.BatchNorm2d(128),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            # === Bottleneck ===
-            nn.Conv2d(128, 256, 3, padding=1, bias=False),
-            nn.BatchNorm2d(256),
-            nn.ReLU(),
-
-            # === Decoder ===
-            nn.ConvTranspose2d(256, 128, 2, stride=2, bias=False),
-            nn.BatchNorm2d(128),
-            nn.ReLU(),
-            nn.Conv2d(128, 128, 3, padding=1, bias=False),
-            nn.BatchNorm2d(128),
-            nn.ReLU(),
-
-            nn.ConvTranspose2d(128, 64, 2, stride=2, bias=False),
-            nn.BatchNorm2d(64),
-            nn.ReLU(),
-            nn.Conv2d(64, 64, 3, padding=1, bias=False),
-            nn.BatchNorm2d(64),
-            nn.ReLU(),
-
-            nn.ConvTranspose2d(64, 32, 2, stride=2, bias=False),
-            nn.BatchNorm2d(32),
-            nn.ReLU(),
-            nn.Conv2d(32, 32, 3, padding=1, bias=False),
-            nn.BatchNorm2d(32),
-            nn.ReLU(),
-
-            # === Head ===
-            nn.Conv2d(32, 1, 1),
+            ...
         )
-
-    def forward(self, x):
-        return self.net(x)
 
 
 

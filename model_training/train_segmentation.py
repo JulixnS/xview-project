@@ -13,21 +13,17 @@ from torch.utils.data import DataLoader
 from preprocessing import pairs
 from sklearn.model_selection import train_test_split
 
-MODELS = {"unet": UNet, "ourcnn": OurCNN}
 
 if __name__ == "__main__":
 
     # Command line options, so a quick local test doesn't need code edits:
     #   python -m model_training.train_segmentation --epochs 1 --limit 8 --batch-size 2
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default="unet", choices=list(MODELS), help="which segmentation model to train")
-    parser.add_argument("--run-name", default=None, help="folder name under model_training/checkpoints/ (default: <model>_baseline)")
+    parser.add_argument("--run-name", default="unet_baseline", help="folder name under model_training/checkpoints/")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--limit", type=int, default=None, help="only use this many training pairs (for smoke tests)")
     args = parser.parse_args()
-    if args.run_name is None:
-        args.run_name = f"{args.model}_baseline"
 
     torch.manual_seed(42)
 
@@ -77,11 +73,11 @@ if __name__ == "__main__":
     best_f1 = -1.0        # below any real F1, so the first epoch always saves
 
     # === Model and Functions ===
-    model = MODELS[args.model]().to(device)
+    model = UNet().to(device)
     loss_fn = nn.BCEWithLogitsLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr= learning_rate)
 
-    print(f"Training {args.model} on {device} | {len(train_dataset)} train, {len(val_dataset)} val images | "
+    print(f"Training on {device} | {len(train_dataset)} train, {len(val_dataset)} val images | "
           f"{num_epochs} epochs | saving to {checkpoint_dir}", flush=True)
 
     # === Training Loop ===
@@ -129,7 +125,7 @@ if __name__ == "__main__":
                 "model_state": model.state_dict(),
                 "epoch": best_epoch,
                 "metrics": metrics,
-                "config": vars(args) | {"learning_rate": learning_rate},
+                "config": vars(args) | {"learning_rate": learning_rate, "model": "UNet"},
             }, checkpoint_dir / "best.pt")
 
         # Rewrite the history every epoch, so it's there even if the job is cut off
