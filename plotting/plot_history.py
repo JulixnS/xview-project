@@ -6,7 +6,7 @@ Run from the project root:
     python -m plotting.plot_history --run-name some_run
 
 Reads  model_training/checkpoints/<run-name>/history.json
-Saves  plots/<run-name>_learning_curves.png
+Saves  plots/<model>/<run-name>_learning_curves.png  (model = run name prefix, e.g. unet, ourcnn, maskrcnn)
 
 Two panels, side by side:
   left   train vs validation loss
@@ -76,7 +76,9 @@ def mark_best(ax, best_epoch, label=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-name", default="unet_baseline")
+    parser.add_argument("--model", default=None, help="plots/ subfolder (default: run name up to the first _)")
     args = parser.parse_args()
+    model_dir = args.model or args.run_name.split("_")[0]
 
     history_path = PROJECT_ROOT / "model_training" / "checkpoints" / args.run_name / "history.json"
     with open(history_path) as f:
@@ -138,8 +140,8 @@ if __name__ == "__main__":
                  fontsize=14, color=TEXT_PRIMARY)
     fig.tight_layout(rect=(0, 0, 0.97, 1))
 
-    out_dir = PROJECT_ROOT / "plots"
-    out_dir.mkdir(exist_ok=True)
+    out_dir = PROJECT_ROOT / "plots" / model_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{args.run_name}_learning_curves.png"
     fig.savefig(out_path, bbox_inches="tight", facecolor="white")
     print(f"Saved {out_path}")
