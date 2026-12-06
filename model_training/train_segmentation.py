@@ -34,6 +34,9 @@ if __name__ == "__main__":
     parser.add_argument("--lr", type=float, default=1e-3, help="starting learning rate (the peak for onecycle)")
     parser.add_argument("--scheduler", default="none", choices=SCHEDULERS, help="how the learning rate changes during training")
     parser.add_argument("--augment", default="none", choices=list(AUGMENTATIONS), help="training set augmentation (val is never augmented)")
+    parser.add_argument("--pos-weight", type=float, default=1.0, help="loss weight on building pixels (1 = unweighted)")
+    parser.add_argument("--encoder", default="resnet34", help="UNet encoder backbone (ignored for other models)")
+    parser.add_argument("--encoder-lr", type=float, default=None, help="UNet encoder learning rate (default: same as --lr)")
     parser.add_argument("--limit", type=int, default=None, help="only use this many training pairs (for smoke tests)")
     args = parser.parse_args()
     if args.run_name is None:
@@ -88,9 +91,17 @@ if __name__ == "__main__":
     best_f1 = -1.0        # below any real F1, so the first epoch always saves
 
     # === Model and Functions ===
-    model = MODELS[args.model]().to(device)
-    loss_fn = nn.BCEWithLogitsLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr= learning_rate)
+    model_kwargs = {"encoder_name": args.encoder} if args.model == "unet" else {}
+    model = MODELS[args.model](**model_kwargs).to(device)
+    loss_fn = nn.BCEWithLogitsLoss(pos_weight=torch.tensor([args.pos_weight], device=device))
+    if args.model == "unet" and args.encoder_lr is not None:
+        optimizer = torch.optim.Adam([
+            {"params": list(model.net.decoder.parameters()) + list(model.net.segmentation_head.parameters()),
+             "lr": learning_rate},  # group 0 is the logged lr
+            {"params": model.net.encoder.parameters(), "lr": args.encoder_lr},
+        ])
+    else:
+        optimizer = torch.optim.Adam(model.parameters(), lr= learning_rate)
 
     # === Learning Rate Scheduler ===
     if args.scheduler == "step":
@@ -100,13 +111,16 @@ if __name__ == "__main__":
     elif args.scheduler == "plateau":
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=2)
     elif args.scheduler == "onecycle":
-        scheduler = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=learning_rate, epochs=num_epochs,
+        scheduler = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=[g["lr"] for g in optimizer.param_groups], epochs=num_epochs,
                                                         steps_per_epoch=len(train_loader))
     else:
         scheduler = None
 
-    print(f"Training {args.model} on {device} | {len(train_dataset)} train, {len(val_dataset)} val images | "
-          f"{num_epochs} epochs | lr {learning_rate:g}, scheduler {args.scheduler}, augment {args.augment} | "
+    model_label = f"{args.model} ({args.encoder})" if args.model == "unet" else args.model
+    if args.model == "unet" and args.encoder_lr is not None:
+        model_label += f" | encoder lr {args.encoder_lr:g}"
+    print(f"Training {model_label} on {device} | {len(train_dataset)} train, {len(val_dataset)} val images | "
+          f"{num_epochs} epochs | lr {learning_rate:g}, scheduler {args.scheduler}, augment {args.augment}, pos_weight {args.pos_weight:g} | "
           f"saving to {checkpoint_dir}", flush=True)
 
     # === Training Loop ===
