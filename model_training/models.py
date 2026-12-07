@@ -48,12 +48,18 @@ class MaskRCNN(nn.Module):
         trainable_backbone_layers=3,
     ):
         super().__init__()
+        # one size per FPN level; 3 ratios per location keeps the pretrained RPN head's shape
+        anchor_generator = AnchorGenerator(
+            sizes=tuple((s,) for s in anchor_sizes),
+            aspect_ratios=(tuple(aspect_ratios),) * len(anchor_sizes),
+        )
         self.net = maskrcnn_resnet50_fpn(
             weights=MaskRCNN_ResNet50_FPN_Weights.DEFAULT if pretrained else None,
             weights_backbone=None,
             trainable_backbone_layers=trainable_backbone_layers if pretrained else 5,
             min_size=image_size,
             max_size=image_size,
+            rpn_anchor_generator=anchor_generator,
             box_detections_per_img=detections_per_img,
             box_score_thresh=score_thresh,
             rpn_pre_nms_top_n_train=rpn_post_nms_top_n_train,
