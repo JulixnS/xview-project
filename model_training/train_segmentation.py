@@ -20,6 +20,8 @@ SCHEDULERS = ["none", "step", "cosine", "plateau", "onecycle"]
 AUGMENTATIONS = {
     "none": [],
     "fliprot": [A.HorizontalFlip(p=0.5), A.RandomRotate90(p=1.0)],
+    "fliprotcolor": [A.HorizontalFlip(p=0.5), A.RandomRotate90(p=1.0),
+                     A.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.02, p=0.5)],
 }
 
 if __name__ == "__main__":

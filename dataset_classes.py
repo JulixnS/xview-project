@@ -100,6 +100,8 @@ class InstanceDataset(ABCDataset):
     def __getitem__(self, index):
         pair = self.pairs[index]
         img = load_image(pair["before_image"])
+        if self.transform is not None:   # pixel-level only, boxes and masks are not updated
+            img = self.transform(image=img)["image"]
         height, width = img.shape[:2]
         buildings = load_buildings(pair["before_label"])
 

@@ -10,12 +10,19 @@ from dataset_classes import InstanceDataset
 from torch.utils.data import DataLoader
 from preprocessing import pairs
 from sklearn.model_selection import train_test_split
+import albumentations as A
 
 
 # A detection must score at least this to count as a building,
 # and a pixel inside its mask must be above MASK_THRESHOLD to count as part of it
 SCORE_THRESHOLD = 0.5
 MASK_THRESHOLD = 0.5
+
+# Pixel-level only: InstanceDataset does not move boxes or masks
+AUGMENTATIONS = {
+    "none": None,
+    "color": A.Compose([A.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.02, p=0.5)]),
+}
 
 
 def collate_detection(batch):
@@ -42,6 +49,9 @@ if __name__ == "__main__":
     parser.add_argument("--run-name", default="maskrcnn_baseline", help="folder name under model_training/checkpoints/")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=2)
+    parser.add_argument("--lr", type=float, default=1e-4, help="starting learning rate for all trainable layers")
+    parser.add_argument("--scheduler", default="none", choices=["none", "cosine"], help="how the learning rate changes during training")
+    parser.add_argument("--augment", default="none", choices=list(AUGMENTATIONS), help="training set augmentation (val is never augmented)")
     parser.add_argument("--anchor-sizes", default="8,16,32,64,128", help="one anchor size per FPN level, in pixels (torchvision default: 32,64,128,256,512)")
     parser.add_argument("--limit", type=int, default=None, help="only use this many training pairs (for smoke tests)")
     args = parser.parse_args()
@@ -68,7 +78,7 @@ if __name__ == "__main__":
         train_pairs = train_pairs[:args.limit]
         val_pairs = val_pairs[:max(2, args.limit // 4)]
 
-    train_dataset = InstanceDataset(train_pairs)
+    train_dataset = InstanceDataset(train_pairs, AUGMENTATIONS[args.augment])
     val_dataset = InstanceDataset(val_pairs)
 
     train_loader = DataLoader(train_dataset,
@@ -91,7 +101,7 @@ if __name__ == "__main__":
 
     # === Training Paramaters ===
     num_epochs = args.epochs
-    learning_rate = 0.0001   
+    learning_rate = args.lr
     history = []             
     best_epoch = 0
     best_f1 = -1.0           
@@ -101,14 +111,17 @@ if __name__ == "__main__":
     model = MaskRCNN(anchor_sizes=anchor_sizes).to(device)
     trainable = [p for p in model.parameters() if p.requires_grad]   # the first backbone layers stay frozen
     optimizer = torch.optim.Adam(trainable, lr= learning_rate)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=num_epochs) if args.scheduler == "cosine" else None
 
     print(f"Training on {device} | {len(train_dataset)} train, {len(val_dataset)} val images | "
-          f"{num_epochs} epochs | anchors {anchor_sizes} | saving to {checkpoint_dir}", flush=True)
+          f"{num_epochs} epochs | lr {learning_rate:g}, scheduler {args.scheduler}, augment {args.augment} | anchors {anchor_sizes} | "
+          f"saving to {checkpoint_dir}", flush=True)
 
     # === Training Loop ===
 
     for epoch in range(num_epochs):
         model.train()
+        epoch_lr = optimizer.param_groups[0]["lr"]
         train_loss_total = 0.0
         loss_parts_total = {}    # each of the five losses, summed over the epoch
         for images, targets in train_loader:
@@ -146,8 +159,11 @@ if __name__ == "__main__":
         metrics["train_loss"] = train_loss_total / len(train_loader)
         for name, total in loss_parts_total.items():
             metrics[name] = total / len(train_loader)
+        metrics["lr"] = epoch_lr
         metrics["epoch"] = epoch + 1
         history.append(metrics)
+        if scheduler is not None:
+            scheduler.step()
 
         # === Keep the epoch with the best validation F1 ===
         is_best = metrics["f1"] > best_f1
@@ -170,7 +186,7 @@ if __name__ == "__main__":
               f"(mask {metrics.get('loss_mask', 0):.3f}, cls {metrics.get('loss_classifier', 0):.3f}, "
               f"box {metrics.get('loss_box_reg', 0):.3f}) | "
               f"P {metrics['precision']:.3f}  R {metrics['recall']:.3f}  "
-              f"F1 {metrics['f1']:.3f}  IoU {metrics['iou']:.3f}"
+              f"F1 {metrics['f1']:.3f}  IoU {metrics['iou']:.3f} | lr {epoch_lr:.2e}"
               f"{'  <- best, saved' if is_best else ''}", flush=True)
 
     print(f"Done. Best epoch {best_epoch} with val F1 {best_f1:.3f}, saved to {checkpoint_dir / 'best.pt'}", flush=True)
