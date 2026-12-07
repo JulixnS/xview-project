@@ -42,8 +42,10 @@ if __name__ == "__main__":
     parser.add_argument("--run-name", default="maskrcnn_baseline", help="folder name under model_training/checkpoints/")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=2)
+    parser.add_argument("--anchor-sizes", default="8,16,32,64,128", help="one anchor size per FPN level, in pixels (torchvision default: 32,64,128,256,512)")
     parser.add_argument("--limit", type=int, default=None, help="only use this many training pairs (for smoke tests)")
     args = parser.parse_args()
+    anchor_sizes = tuple(int(s) for s in args.anchor_sizes.split(","))
 
     torch.manual_seed(42)
 
@@ -96,12 +98,12 @@ if __name__ == "__main__":
 
     # === Model and Functions ===
     # No loss function here: in training mode Mask R-CNN computes its own five losses
-    model = MaskRCNN().to(device)
+    model = MaskRCNN(anchor_sizes=anchor_sizes).to(device)
     trainable = [p for p in model.parameters() if p.requires_grad]   # the first backbone layers stay frozen
     optimizer = torch.optim.Adam(trainable, lr= learning_rate)
 
     print(f"Training on {device} | {len(train_dataset)} train, {len(val_dataset)} val images | "
-          f"{num_epochs} epochs | saving to {checkpoint_dir}", flush=True)
+          f"{num_epochs} epochs | anchors {anchor_sizes} | saving to {checkpoint_dir}", flush=True)
 
     # === Training Loop ===
 
