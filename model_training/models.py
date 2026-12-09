@@ -136,7 +136,33 @@ class OurCNN(nn.Module):
     def forward(self, x):
         return self.net(x)
 
+class DamageCNN(nn.Module):
+    def __init__(self, channels=(32, 64, 128, 256), dropout= 0.4, leaky=False, num_classes = 4):
+        super().__init__()
+        activation = (lambda: nn.LeakyReLU(0.01)) if leaky else (lambda: nn.ReLU())
 
+        layers = []
+        in_channels = 6
+        for out_channels in channels:
+            layers += [
+                nn.Conv2d(in_channels, out_channels, 3, padding=1, bias=False), nn.BatchNorm2d(out_channels), activation(),
+                nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False), nn.BatchNorm2d(out_channels), activation(),
+                nn.MaxPool2d(2)
+            ]
+            in_channels = out_channels #for the linear layer
+
+
+        self.net = nn.Sequential(*layers)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.linear = nn.Sequential(
+            nn.Flatten(),
+            nn.Dropout(dropout),
+            nn.Linear(in_channels, num_classes)
+        )
+
+    def forward(self, before, after):
+        x = torch.cat([before, after], dim=1)
+        return self.linear(self.pool(self.net(x)))
 
 
 
