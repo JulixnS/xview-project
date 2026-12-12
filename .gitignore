@@ -24,3 +24,6 @@ PHASE2_PLAN.md
 # Slurm job scripts and logs (local for now)
 sbatch_files/
 sbatch_out/
+
+# Report figures and build script (local only)
+report/
