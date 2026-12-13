@@ -85,7 +85,9 @@ if __name__ == "__main__":
         history = json.load(f)
 
     epochs = [h["epoch"] for h in history]
-    best = max(history, key=lambda h: h["f1"])
+    is_damage = "macro_f1" in history[0]
+    best_key = "macro_f1" if is_damage else "f1"
+    best = max(history, key=lambda h: h[best_key])
 
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10})
     fig, (ax_loss, ax_metrics) = plt.subplots(1, 2, figsize=(13, 5), dpi=150)
@@ -96,7 +98,8 @@ if __name__ == "__main__":
             ("Train loss", [h["train_loss"] for h in history], BLUE),
             ("Val loss", [h["val_loss"] for h in history], ORANGE),
         ]
-        loss_title, loss_ylabel = "Loss", "BCE loss"
+        loss_title = "Loss"
+        loss_ylabel = "Cross-entropy loss" if is_damage else "BCE loss"
     else:
         colors = [ORANGE, AQUA, YELLOW, MAGENTA, GREEN]
         loss_series = [("Total", [h["train_loss"] for h in history], BLUE)]
@@ -113,18 +116,33 @@ if __name__ == "__main__":
     label_line_ends(ax_loss, epochs, loss_series, min_gap=loss_range * 0.045)
 
     # Right: validation metrics
-    metric_series = [
-        ("Precision", [h["precision"] for h in history], BLUE),
-        ("Recall", [h["recall"] for h in history], ORANGE),
-        ("F1", [h["f1"] for h in history], AQUA),
-        ("IoU", [h["iou"] for h in history], YELLOW),
-    ]
+    if is_damage:
+        metric_series = [
+            ("Macro F1", [h["macro_f1"] for h in history], BLUE),
+            ("No damage", [h["f1_no-damage"] for h in history], AQUA),
+            ("Minor", [h["f1_minor-damage"] for h in history], YELLOW),
+            ("Major", [h["f1_major-damage"] for h in history], ORANGE),
+            ("Destroyed", [h["f1_destroyed"] for h in history], MAGENTA),
+        ]
+        metrics_title = "Validation F1 (damage classes)"
+        best_label = f"Best Macro F1 {best['macro_f1']:.3f}\n(epoch {best['epoch']})"
+    else:
+        metric_series = [
+            ("Precision", [h["precision"] for h in history], BLUE),
+            ("Recall", [h["recall"] for h in history], ORANGE),
+            ("F1", [h["f1"] for h in history], AQUA),
+            ("IoU", [h["iou"] for h in history], YELLOW),
+        ]
+        metrics_title = "Validation metrics (building pixels)"
+        best_label = f"Best F1 {best['f1']:.3f}\n(epoch {best['epoch']})"
+
     for name, values, color in metric_series:
         ax_metrics.plot(epochs, values, color=color, linewidth=2, label=name, solid_capstyle="round")
-    style_axes(ax_metrics, "Validation metrics (building pixels)", "Score")
+    style_axes(ax_metrics, metrics_title, "Score")
     ax_metrics.set_ylim(0, 1)
-    mark_best(ax_metrics, best["epoch"], f"Best F1 {best['f1']:.3f}\n(epoch {best['epoch']})")
-    ax_metrics.plot(best["epoch"], best["f1"], "o", markersize=8, color=AQUA,
+    mark_best(ax_metrics, best["epoch"], best_label)
+    best_color = BLUE if is_damage else AQUA
+    ax_metrics.plot(best["epoch"], best[best_key], "o", markersize=8, color=best_color,
                     markeredgecolor="white", markeredgewidth=2, zorder=5)
     label_line_ends(ax_metrics, epochs, metric_series, min_gap=0.045)
 
@@ -140,8 +158,7 @@ if __name__ == "__main__":
                  fontsize=14, color=TEXT_PRIMARY)
     fig.tight_layout(rect=(0, 0, 0.97, 1))
 
-    out_dir = PROJECT_ROOT / "plots" / model_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_path = out_dir / f"{args.run_name}_learning_curves.png"
+    out_path = PROJECT_ROOT / "plots" / model_dir / f"{args.run_name}_learning_curves.png"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, bbox_inches="tight", facecolor="white")
     print(f"Saved {out_path}")
