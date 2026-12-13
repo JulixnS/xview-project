@@ -153,12 +153,15 @@ def _conv_block_damage_cnn(in_channels : int, out_channels : int, negative_slope
 
 
 # Part 2 - Plain CNN for classifying building damage
-# Stacks before and after 128x128 RGB crops into 6 channels and outputs
+# Stacks before and after 128x128 RGB crops into 6 channels and outputs raw logits
+# (no Softmax layer, since PyTorch's CrossEntropyLoss expects raw logits).
 # Features:
 # * Activation Function: LeakyReLU (alpha = 0.1 instead of 0.01)
-# * Crop Size: 128x128 (instead of 1024x1024)
+# * Crop Size: 128x128 (per BuildingCropDataset; 1024x1024 was the full tile size)
 # * Damage Classes: Integer labels instead of one-hot vectors, matches dataset_classes.DAMAGE_CLASSES
 # * Drop Out: 0.4, so 40% of neurons will randomly shut off during each practice step
+# * Input Signature: Accepts (before, after) separately to match BuildingCropDataset and SiameseCNN
+# * Architecture: 4 conv blocks (32 -> 64 -> 128 -> 256) with BatchNorm2d + Global Avg Pool
 class DamageCNN(nn.Module):
     def __init__(self, num_classes : int = 4, dropout : float | int = 0.4, negative_slope : float | int = 0.1):
         super().__init__()
