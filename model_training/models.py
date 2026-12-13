@@ -137,8 +137,53 @@ class OurCNN(nn.Module):
         return self.net(x)
 
 
+# Using this to avoid repeating the same code over and over again
+# Similar to some of the OurCNN stuff above
+def _conv_block_damage_cnn(in_channels : int, out_channels : int, negative_slope : float | int = 0.1) -> nn.Sequential:
+    """Two 3x3 conv-BN-LeakyReLU layers followed by 2x2 max pooling."""
+    return nn.Sequential(
+        nn.Conv2d(in_channels, out_channels, 3, padding=1, bias=False),
+        nn.BatchNorm2d(out_channels),
+        nn.LeakyReLU(negative_slope, True),
+        nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False),
+        nn.BatchNorm2d(out_channels),
+        nn.LeakyReLU(negative_slope, True),
+        nn.MaxPool2d(2),
+    )
 
 
+# Part 2 - Plain CNN for classifying building damage
+# Stacks before and after 128x128 RGB crops into 6 channels and outputs
+# Features:
+# * Activation Function: LeakyReLU (alpha = 0.1 instead of 0.01)
+# * Crop Size: 128x128 (instead of 1024x1024)
+# * Damage Classes: Integer labels instead of one-hot vectors, matches dataset_classes.DAMAGE_CLASSES
+# * Drop Out: 0.4, so 40% of neurons will randomly shut off during each practice step
+class DamageCNN(nn.Module):
+    def __init__(self, num_classes : int = 4, dropout : float | int = 0.4, negative_slope : float | int = 0.1):
+        super().__init__()
+
+        # 128x128 -> 64 -> 32 -> 16 -> 8
+        self.features = nn.Sequential(
+            _conv_block_damage_cnn(6, 32, negative_slope),
+            _conv_block_damage_cnn(32, 64, negative_slope),
+            _conv_block_damage_cnn(64, 128, negative_slope),
+            _conv_block_damage_cnn(128, 256, negative_slope),
+        )
+
+        # Classifier Head
+        self.classifier = nn.Sequential(
+            nn.AdaptiveAvgPool2d(1),
+            nn.Flatten(),
+            nn.Dropout(dropout),
+            nn.Linear(256, num_classes),
+        )
+
+    def forward(self, before, after):
+        # Stack along channel dimension: (B, 3, H, W) + (B, 3, H, W) -> (B, 6, H, W)
+        x = torch.cat([before, after], 1)
+        x = self.features(x)
+        return self.classifier(x)
 
 
 if __name__ == "__main__":
