@@ -26,7 +26,7 @@ def main():
     torch.manual_seed(42)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    # 1. Split by image, so buildings from one image never land in both sets
+    # Split by image, so buildings from one image never land in both sets
     train_pairs, val_pairs = train_test_split(
         pairs, test_size=0.15, random_state=42, stratify=[p["disaster"] for p in pairs]
     )
@@ -34,7 +34,7 @@ def main():
         train_pairs = train_pairs[:args.limit]
         val_pairs = val_pairs[:max(4, args.limit // 4)]
 
-    # 2. Datasets and loaders. Before and after get the same random flips
+    # Datasets and loaders. Before and after get the same random flips
     transform = A.Compose(
         [A.Resize(128, 128), A.HorizontalFlip(), A.VerticalFlip(), A.RandomRotate90(),
          A.Normalize(), ToTensorV2()],
@@ -44,3 +44,36 @@ def main():
     val_data = BuildingCropDataset(val_pairs)
     train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True)
     val_loader = DataLoader(val_data, batch_size=args.batch_size)
+
+    # Model, loss, optimizer. Rare damage classes get a larger weight
+    model = SiameseCNN().to(device)
+    counts = np.bincount([s["damage"] for s in train_data.samples], minlength=4)
+    weights = counts.sum() / (4 * np.maximum(counts, 1))
+    loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32, device=device))
+    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+
+    save_path = Path(__file__).resolve().parent / "checkpoints" / "siamese_scratch" / "best.pt"
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    best_f1 = -1.0
+
+    for epoch in range(args.epochs):
+        # Train
+        model.train()
+        total_loss = 0.0
+        for before, after, labels in train_loader:
+            before, after, labels = before.to(device), after.to(device), labels.to(device)
+            optimizer.zero_grad()
+            loss = loss_fn(model(before, after), labels)
+            loss.backward()
+            optimizer.step()
+            total_loss += loss.item()
+
+        # Validate
+        model.eval()
+        preds, targets = [], []
+        with torch.no_grad():
+            for before, after, labels in val_loader:
+                logits = model(before.to(device), after.to(device))
+                preds.extend(logits.argmax(dim=1).cpu().tolist())
+                targets.extend(labels.tolist())
+        metrics = compute_damage_metrics(preds, targets)
