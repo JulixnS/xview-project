@@ -27,3 +27,6 @@ sbatch_out/
 
 # Jetbrains IDEs
 .idea/
+
+# MacOS
+.DS_Store
