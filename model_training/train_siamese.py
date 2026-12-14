@@ -77,3 +77,17 @@ def main():
                 preds.extend(logits.argmax(dim=1).cpu().tolist())
                 targets.extend(labels.tolist())
         metrics = compute_damage_metrics(preds, targets)
+
+        # Keep the best epoch
+        is_best = metrics["macro_f1"] > best_f1
+        if is_best:
+            best_f1 = metrics["macro_f1"]
+            torch.save(model.state_dict(), save_path)
+
+        print(f"Epoch {epoch + 1}/{args.epochs} | loss {total_loss / len(train_loader):.4f} | "
+              f"macro F1 {metrics['macro_f1']:.3f} | acc {metrics['accuracy']:.3f}"
+              f"{'  <- saved' if is_best else ''}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
