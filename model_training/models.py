@@ -137,6 +137,44 @@ class OurCNN(nn.Module):
         return self.net(x)
 
 
+# Taken from David Jerzak to simplify 
+def conv_block_damage_cnn(in_channels : int, out_channels : int, negative_slope : float | int = 0.1) -> nn.Sequential:
+    """Two 3x3 conv-BN-LeakyReLU layers followed by 2x2 max pooling."""
+    return nn.Sequential(
+        nn.Conv2d(in_channels, out_channels, 3, padding=1, bias=False),
+        nn.BatchNorm2d(out_channels),
+        nn.LeakyReLU(negative_slope, True),
+        nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False),
+        nn.BatchNorm2d(out_channels),
+        nn.LeakyReLU(negative_slope, True),
+        nn.MaxPool2d(2),
+    )
+
+class SiameseCNN(nn.Module):
+    # Dropout 40% rate to prevent overfitting
+    def init(self, dropout: float=0.4, negative_slope: float = 0.1):
+        super().init()
+        # 3x128x128 -> 256x8x8
+        self.encoder = nn.Sequential(
+            conv_block_damage_cnn(3, 32, negative_slope),
+            conv_block_damage_cnn(32, 64, negative_slope),
+            conv_block_damage_cnn(64, 128, negative_slope),
+            conv_block_damage_cnn(128, 256, negative_slope),
+        )
+
+        self.classifier = nn.Sequential(
+            nn.AdaptiveAvgPool2d(1),
+            nn.Flatten(),
+            nn.Dropout(dropout),
+            nn.Linear(256 * 3, 4),  # before, after, difference, 4 cause thats the diff amount of classes
+        )
+
+        def forward(self, before, after):
+            # One pass over both, so BatchNorm uses the same statistics for each
+            features = self.encoder(torch.cat([before, after], dim=0)) # ensures both before/after have the same weights
+            f_before, f_after = features.chunk(2, dim=0)
+            fused = torch.cat([f_before, f_after, (f_after - f_before).abs()], dim=1) # Measures difference between before and after image
+            return self.classifier(fused)  # raw logits for CrossEntropyLoss
 
 
 
