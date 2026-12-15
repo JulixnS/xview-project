@@ -8,7 +8,7 @@ import numpy as np
 CLASSES = ["no-damage", "minor-damage", "major-damage", "destroyed"]
 run = sys.argv[1] if len(sys.argv) > 1 else "siamese_scratch"
 folder = Path(__file__).resolve().parent / "checkpoints" / run
-out = Path(__file__).resolve().parent.parent / "plots" / "siamesecnn"
+out = Path(__file__).resolve().parent.parent / "plots" / "siamesecnn" / run
 out.mkdir(parents=True, exist_ok=True)
 
 history = json.loads((folder / "history.json").read_text())
