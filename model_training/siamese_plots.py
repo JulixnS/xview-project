@@ -35,7 +35,7 @@ plt.ylabel("Validation F1")
 plt.title(f"F1 by class ({run})")
 plt.ylim(0, 1)
 plt.legend()
-plt.savefig(out / "loss.png", dpi=200, bbox_inches="tight")
+plt.savefig(out / "f1.png", dpi=200, bbox_inches="tight")
 
 # Confusion matrix at the best epoch
 counts = np.array(best["confusion_matrix"])
@@ -52,7 +52,7 @@ plt.yticks(range(4), CLASSES)
 plt.xlabel("Predicted")
 plt.ylabel("True")
 plt.title(f"Confusion matrix, epoch {best['epoch']} ({run})")
-plt.savefig(out / "loss.png", dpi=200, bbox_inches="tight")
+plt.savefig(out / "confusionMatrix.png", dpi=200, bbox_inches="tight")
 
 # F1 by disaster and class at the best epoch
 per_disaster = json.loads((folder / "val_summary.json").read_text())["per_disaster"]
@@ -71,4 +71,4 @@ for i in range(len(names)):
 plt.xticks(range(4), CLASSES, rotation=30, ha="right")
 plt.yticks(range(len(names)), names)
 plt.title(f"F1 by disaster, epoch {best['epoch']} ({run})")
-plt.savefig(out / "loss.png", dpi=200, bbox_inches="tight")
+plt.savefig(out / "confusionDisaster.png", dpi=200, bbox_inches="tight")
