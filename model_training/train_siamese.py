@@ -8,9 +8,10 @@ import torch.nn as nn
 from albumentations.pytorch import ToTensorV2
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader
+import json
 
 from dataset_classes import BuildingCropDataset
-from model_training.metrics import compute_damage_metrics
+from model_training.metrics import compute_damage_metrics, compute_per_disaster_metrics
 from model_training.models import SiameseCNN
 from preprocessing import pairs
 
@@ -20,6 +21,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--workers", type=int, default=7, help="processes that load data")
     parser.add_argument("--limit", type=int, default=None, help="use only this many image pairs")
     args = parser.parse_args()
 
@@ -42,6 +44,8 @@ def main():
     )
     train_data = BuildingCropDataset(train_pairs, transform)
     val_data = BuildingCropDataset(val_pairs)
+    loader_args = {"batch_size": args.batch_size, "num_workers": args.workers,
+                   "pin_memory": device.type == "cuda", "persistent_workers": args.workers > 0}
     train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True)
     val_loader = DataLoader(val_data, batch_size=args.batch_size)
 
@@ -52,41 +56,51 @@ def main():
     loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32, device=device))
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
 
-    save_path = Path(__file__).resolve().parent / "checkpoints" / "siamese_scratch" / "best.pt"
-    save_path.parent.mkdir(parents=True, exist_ok=True)
+    save_dir = Path(__file__).resolve().parent / "checkpoints" / "siamese_scratch"
+    save_dir.mkdir(parents=True, exist_ok=True)
     best_f1 = -1.0
+    history = []
 
     for epoch in range(args.epochs):
         # Train
         model.train()
-        total_loss = 0.0
+        train_loss = 0.0
         for before, after, labels in train_loader:
             before, after, labels = before.to(device), after.to(device), labels.to(device)
             optimizer.zero_grad()
             loss = loss_fn(model(before, after), labels)
             loss.backward()
             optimizer.step()
-            total_loss += loss.item()
+            train_loss += loss.item()
 
         # Validate
         model.eval()
         preds, targets = [], []
+        val_loss = 0.0
         with torch.no_grad():
             for before, after, labels in val_loader:
                 logits = model(before.to(device), after.to(device))
+                val_loss += loss_fn(logits, labels.to(device)).item()
                 preds.extend(logits.argmax(dim=1).cpu().tolist())
                 targets.extend(labels.tolist())
         metrics = compute_damage_metrics(preds, targets)
+        metrics["epoch"] = epoch + 1
+        metrics["train_loss"] = train_loss / len(train_loader)
+        metrics["val_loss"] = val_loss / len(val_loader)
 
         # Keep the best epoch
         is_best = metrics["macro_f1"] > best_f1
         if is_best:
             best_f1 = metrics["macro_f1"]
-            torch.save(model.state_dict(), save_path)
+            torch.save(model.state_dict(), save_dir / "best.pt")
+            disasters = [s["pair"]["disaster"] for s in val_data.samples]
+            per_disaster = compute_per_disaster_metrics(preds, targets, disasters)
+            with open(save_dir / "val_summary.json", "w") as f:
+                json.dump({"overall": metrics, "per_disaster": per_disaster}, f, indent=2)
 
-        print(f"Epoch {epoch + 1}/{args.epochs} | loss {total_loss / len(train_loader):.4f} | "
-              f"macro F1 {metrics['macro_f1']:.3f} | acc {metrics['accuracy']:.3f}"
-              f"{'  <- saved' if is_best else ''}", flush=True)
+        print(f"Epoch {epoch + 1}/{args.epochs} | train loss {metrics['train_loss']:.4f} | "
+              f"val loss {metrics['val_loss']:.4f} | macro F1 {metrics['macro_f1']:.3f} | "
+              f"acc {metrics['accuracy']:.3f}{'  <- saved' if is_best else ''}", flush=True)
 
 
 if __name__ == "__main__":
