@@ -1,4 +1,6 @@
 import torch
+from sklearn.metrics import confusion_matrix
+from dataset_classes import DAMAGE_CLASSES
 
 def count_metrics(logits, masks, threshold=0.5):
     preds = (torch.sigmoid(logits) > threshold)
