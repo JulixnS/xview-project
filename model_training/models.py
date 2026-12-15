@@ -169,12 +169,12 @@ class SiameseCNN(nn.Module):
             nn.Linear(256 * 3, 4),  # before, after, difference, 4 cause thats the diff amount of classes
         )
 
-        def forward(self, before, after):
-            # One pass over both, so BatchNorm uses the same statistics for each
-            features = self.encoder(torch.cat([before, after], dim=0)) # ensures both before/after have the same weights
-            f_before, f_after = features.chunk(2, dim=0)
-            fused = torch.cat([f_before, f_after, (f_after - f_before).abs()], dim=1) # Measures difference between before and after image
-            return self.classifier(fused)  # raw logits for CrossEntropyLoss
+    def forward(self, before, after):
+        # One pass over both, so BatchNorm uses the same statistics for each
+        features = self.encoder(torch.cat([before, after], dim=0)) # ensures both before/after have the same weights
+        f_before, f_after = features.chunk(2, dim=0)
+        fused = torch.cat([f_before, f_after, (f_after - f_before).abs()], dim=1) # Measures difference between before and after image
+        return self.classifier(fused)  # raw logits for CrossEntropyLoss
 
 
 
