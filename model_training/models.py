@@ -152,8 +152,8 @@ def conv_block_damage_cnn(in_channels : int, out_channels : int, negative_slope 
 
 class SiameseCNN(nn.Module):
     # Dropout 40% rate to prevent overfitting
-    def init(self, dropout: float=0.4, negative_slope: float = 0.1):
-        super().init()
+    def __init__(self, dropout: float=0.4, negative_slope: float = 0.1):
+        super().__init__()
         # 3x128x128 -> 256x8x8
         self.encoder = nn.Sequential(
             conv_block_damage_cnn(3, 32, negative_slope),
