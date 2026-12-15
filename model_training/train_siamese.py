@@ -87,6 +87,9 @@ def main():
         metrics["epoch"] = epoch + 1
         metrics["train_loss"] = train_loss / len(train_loader)
         metrics["val_loss"] = val_loss / len(val_loader)
+        history.append(metrics)
+        with open(save_dir / "history.json", "w") as f:
+            json.dump(history, f, indent=2)
 
         # Keep the best epoch
         is_best = metrics["macro_f1"] > best_f1
