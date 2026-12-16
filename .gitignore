@@ -11,8 +11,6 @@ venv/
 .ipynb_checkpoints/
 
 # Model artifacts / logs
-checkpoints/
-*.pt
 *.pth
 *.ckpt
 runs/
@@ -24,6 +22,12 @@ PHASE2_PLAN.md
 # Slurm job scripts and logs (local for now)
 sbatch_files/
 sbatch_out/
+
+# Jetbrains IDEs
+.idea/
+
+# MacOS
+.DS_Store
 
 # Report figures and build script (local only)
 report/

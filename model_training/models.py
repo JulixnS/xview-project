@@ -136,35 +136,57 @@ class OurCNN(nn.Module):
     def forward(self, x):
         return self.net(x)
 
+
+# Using this to avoid repeating the same code over and over again
+# Similar to some of the OurCNN stuff above
+def _conv_block_damage_cnn(in_channels : int, out_channels : int, negative_slope : float | int = 0.1) -> nn.Sequential:
+    """Two 3x3 conv-BN-LeakyReLU layers followed by 2x2 max pooling."""
+    return nn.Sequential(
+        nn.Conv2d(in_channels, out_channels, 3, padding=1, bias=False),
+        nn.BatchNorm2d(out_channels),
+        nn.LeakyReLU(negative_slope, True),
+        nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False),
+        nn.BatchNorm2d(out_channels),
+        nn.LeakyReLU(negative_slope, True),
+        nn.MaxPool2d(2),
+    )
+
+
+# Part 2 - Plain CNN for classifying building damage
+# Stacks before and after 128x128 RGB crops into 6 channels and outputs raw logits
+# (no Softmax layer, since PyTorch's CrossEntropyLoss expects raw logits).
+# Features:
+# * Activation Function: LeakyReLU (alpha = 0.1 instead of 0.01)
+# * Crop Size: 128x128 (per BuildingCropDataset; 1024x1024 was the full tile size)
+# * Damage Classes: Integer labels instead of one-hot vectors, matches dataset_classes.DAMAGE_CLASSES
+# * Drop Out: 0.4, so 40% of neurons will randomly shut off during each practice step
+# * Input Signature: Accepts (before, after) separately to match BuildingCropDataset and SiameseCNN
+# * Architecture: 4 conv blocks (32 -> 64 -> 128 -> 256) with BatchNorm2d + Global Avg Pool
 class DamageCNN(nn.Module):
-    def __init__(self, channels=(32, 64, 128, 256), dropout= 0.4, leaky=False, num_classes = 4):
+    def __init__(self, num_classes : int = 4, dropout : float | int = 0.4, negative_slope : float | int = 0.1):
         super().__init__()
-        activation = (lambda: nn.LeakyReLU(0.01)) if leaky else (lambda: nn.ReLU())
 
-        layers = []
-        in_channels = 6
-        for out_channels in channels:
-            layers += [
-                nn.Conv2d(in_channels, out_channels, 3, padding=1, bias=False), nn.BatchNorm2d(out_channels), activation(),
-                nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False), nn.BatchNorm2d(out_channels), activation(),
-                nn.MaxPool2d(2)
-            ]
-            in_channels = out_channels #for the linear layer
+        # 128x128 -> 64 -> 32 -> 16 -> 8
+        self.features = nn.Sequential(
+            _conv_block_damage_cnn(6, 32, negative_slope),
+            _conv_block_damage_cnn(32, 64, negative_slope),
+            _conv_block_damage_cnn(64, 128, negative_slope),
+            _conv_block_damage_cnn(128, 256, negative_slope),
+        )
 
-
-        self.net = nn.Sequential(*layers)
-        self.pool = nn.AdaptiveAvgPool2d(1)
-        self.linear = nn.Sequential(
+        # Classifier Head
+        self.classifier = nn.Sequential(
+            nn.AdaptiveAvgPool2d(1),
             nn.Flatten(),
             nn.Dropout(dropout),
-            nn.Linear(in_channels, num_classes)
+            nn.Linear(256, num_classes),
         )
 
     def forward(self, before, after):
-        x = torch.cat([before, after], dim=1)
-        return self.linear(self.pool(self.net(x)))
-
-
+        # Stack along channel dimension: (B, 3, H, W) + (B, 3, H, W) -> (B, 6, H, W)
+        x = torch.cat([before, after], 1)
+        x = self.features(x)
+        return self.classifier(x)
 
 
 if __name__ == "__main__":
