@@ -152,6 +152,33 @@ def _conv_block_damage_cnn(in_channels : int, out_channels : int, negative_slope
     )
 
 
+class SiameseCNN(nn.Module):
+    # Dropout 40% rate to prevent overfitting
+    def __init__(self, dropout: float=0.4, negative_slope: float = 0.1):
+        super().__init__()
+        # 3x128x128 -> 256x8x8
+        self.encoder = nn.Sequential(
+            _conv_block_damage_cnn(3, 32, negative_slope),
+            _conv_block_damage_cnn(32, 64, negative_slope),
+            _conv_block_damage_cnn(64, 128, negative_slope),
+            _conv_block_damage_cnn(128, 256, negative_slope),
+        )
+
+        self.classifier = nn.Sequential(
+            nn.AdaptiveAvgPool2d(1),
+            nn.Flatten(),
+            nn.Dropout(dropout),
+            nn.Linear(256 * 3, 4),  # before, after, difference, 4 cause thats the diff amount of classes
+        )
+
+    def forward(self, before, after):
+        # One pass over both, so BatchNorm uses the same statistics for each
+        features = self.encoder(torch.cat([before, after], dim=0)) # ensures both before/after have the same weights
+        f_before, f_after = features.chunk(2, dim=0)
+        fused = torch.cat([f_before, f_after, (f_after - f_before).abs()], dim=1) # Measures difference between before and after image
+        return self.classifier(fused)  # raw logits for CrossEntropyLoss
+
+
 # Part 2 - Plain CNN for classifying building damage
 # Stacks before and after 128x128 RGB crops into 6 channels and outputs raw logits
 # (no Softmax layer, since PyTorch's CrossEntropyLoss expects raw logits).
