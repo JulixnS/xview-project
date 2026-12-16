@@ -1,3 +1,0 @@
-model_training/checkpoints/MaskRCNN/best.pt filter=lfs diff=lfs merge=lfs -text
-model_training/checkpoints/OurCNN/best.pt filter=lfs diff=lfs merge=lfs -text
-model_training/checkpoints/UNet/best.pt filter=lfs diff=lfs merge=lfs -text
