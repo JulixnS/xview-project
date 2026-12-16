@@ -8,19 +8,19 @@ _PLOT_COMMANDS = [
     # U-Net
     [
         "-m", "plotting.plot_history",
-        "--run-name", "unet_resnet50_lr1e-3_enc1e-4_cosine_fliprot_40ep",
+        "--run-name", "UNet",
         "--model", "unet",
     ],
     # Mask R-CNN
     [
         "-m", "plotting.plot_history",
-        "--run-name", "maskrcnn_anchors8-128_lr1e-4_cosine_20ep",
+        "--run-name", "MaskRCNN",
         "--model", "maskrcnn",
     ],
     # OurCNN
     [
         "-m", "plotting.plot_history",
-        "--run-name", "ourcnn_lr1e-3_cosine",
+        "--run-name", "OurCNN",
         "--model", "ourcnn",
     ],
     # Damage CNN

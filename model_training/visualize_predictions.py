@@ -19,9 +19,9 @@ from preprocessing import build_pairs
 
 # === Best runs and val-chosen thresholds ===
 RUNS = {
-    "unet": ("unet_resnet50_lr1e-3_enc1e-4_cosine_fliprot_40ep", 0.5),
-    "maskrcnn": ("maskrcnn_anchors8-128_lr1e-4_cosine_20ep", 0.3),
-    "ourcnn": ("ourcnn_lr1e-3_cosine", 0.5),
+    "unet": ("UNet", 0.5),
+    "maskrcnn": ("MaskRCNN", 0.3),
+    "ourcnn": ("OurCNN", 0.5),
 }
 NAMES = {"unet": "UNet", "maskrcnn": "Mask R-CNN", "ourcnn": "OurCNN"}
 NORMALIZE = A.Compose([A.Normalize(), ToTensorV2()])

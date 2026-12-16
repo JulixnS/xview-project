@@ -32,12 +32,14 @@ sbatch_out/
 # Report figures and build script (local only)
 report/
 
-# Checkpoints and weights: keep only DamageCNN results and Part 1 final-run histories
+# Checkpoints and weights: keep only the final model of each type (Part 1 weights via Git LFS)
 model_training/checkpoints/*/*
 !model_training/checkpoints/DamageCNN/*
-!model_training/checkpoints/unet_resnet50_lr1e-3_enc1e-4_cosine_fliprot_40ep/history.json
-!model_training/checkpoints/maskrcnn_anchors8-128_lr1e-4_cosine_20ep/history.json
-!model_training/checkpoints/ourcnn_lr1e-3_cosine/history.json
-model_training/best_weights/
+!model_training/checkpoints/UNet/*
+!model_training/checkpoints/MaskRCNN/*
+!model_training/checkpoints/OurCNN/*
 *.pt
 !model_training/checkpoints/DamageCNN/best.pt
+!model_training/checkpoints/UNet/best.pt
+!model_training/checkpoints/MaskRCNN/best.pt
+!model_training/checkpoints/OurCNN/best.pt
