@@ -33,6 +33,12 @@ _PLOT_COMMANDS = [
         "--results", "model_training/checkpoints/DamageCNN/test_results.json",
         "--run-name", "DamageCNN",
     ],
+    # Siamese CNN training plots
+    ["-m", "model_training.siamese_plots", "boost1.5"],
+    ["-m", "model_training.siamese_plots", "lr3e-4"],
+    ["-m", "model_training.siamese_plots", "siamese_scratch"],
+    # Siamese CNN test plots
+    ["-m", "model_training.test_plots", "lr3e-4"],
 ]
 
 
