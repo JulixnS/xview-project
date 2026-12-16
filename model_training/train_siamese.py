@@ -21,6 +21,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--run", default="siamese_scratch")
     parser.add_argument("--workers", type=int, default=7, help="processes that load data")
     parser.add_argument("--limit", type=int, default=None, help="use only this many image pairs")
     args = parser.parse_args()
@@ -56,7 +57,7 @@ def main():
     loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32, device=device))
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
 
-    save_dir = Path(__file__).resolve().parent / "checkpoints" / "siamese_scratch"
+    save_dir = Path(__file__).resolve().parent / "checkpoints" / args.run
     save_dir.mkdir(parents=True, exist_ok=True)
     best_f1 = -1.0
     history = []
