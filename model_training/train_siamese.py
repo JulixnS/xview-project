@@ -22,6 +22,9 @@ def main():
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--run", default="siamese_scratch")
+    parser.add_argument("--class-weight-power", type=float, default=1.0)
+    parser.add_argument("--boost", type=float, nargs=4, default=[1, 1, 1, 1],
+                        help="extra weight multipliers: no-damage minor major destroyed")
     parser.add_argument("--workers", type=int, default=7, help="processes that load data")
     parser.add_argument("--limit", type=int, default=None, help="use only this many image pairs")
     args = parser.parse_args()
@@ -54,6 +57,7 @@ def main():
     model = SiameseCNN().to(device)
     counts = np.bincount([s["damage"] for s in train_data.samples], minlength=4)
     weights = counts.sum() / (4 * np.maximum(counts, 1))
+    weights = weights ** args.class_weight_power * np.array(args.boost)
     loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32, device=device))
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
 
