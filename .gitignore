@@ -32,11 +32,3 @@ sbatch_out/
 # Report figures and build script (local only)
 report/
 
-# Checkpoints and weights: keep only the final model of each type (Part 1 weights stay local)
-model_training/checkpoints/*/*
-!model_training/checkpoints/DamageCNN/*
-!model_training/checkpoints/UNet/*
-!model_training/checkpoints/MaskRCNN/*
-!model_training/checkpoints/OurCNN/*
-*.pt
-!model_training/checkpoints/DamageCNN/best.pt
