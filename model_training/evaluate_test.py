@@ -31,7 +31,7 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    test_pairs = find_pair_builder()(Path(args.test_dir))
+    test_pairs = preprocessing.build_pairs(Path(args.test_dir))
     if args.limit:
         test_pairs = test_pairs[:args.limit]
     test_data = BuildingCropDataset(test_pairs)
