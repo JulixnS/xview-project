@@ -11,8 +11,6 @@ venv/
 .ipynb_checkpoints/
 
 # Model artifacts / logs
-checkpoints/
-*.pt
 *.pth
 *.ckpt
 runs/
